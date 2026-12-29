@@ -134,6 +134,13 @@ class AvinoxCard extends HTMLElement {
     return state ? this._hass.formatEntityState(state) : undefined;
   }
 
+  /** A duration. Home Assistant rounds it to minutes, so a short one is given in seconds. */
+  _duration(key) {
+    const state = this._state(key);
+    const seconds = Number(state?.state) * { s: 1, min: 60, h: 3600, d: 86400 }[state?.attributes.unit_of_measurement];
+    return seconds < 59.5 ? `${Math.round(seconds)}s` : this._text(key);
+  }
+
   _time(key, options) {
     const state = this._state(key);
     if (!state) return undefined;
@@ -180,7 +187,7 @@ class AvinoxCard extends HTMLElement {
     return [
       el("div", { class: "modes" }, times.map((m) => el("div", { style: `flex:${m.value};background:${m.color}` }))),
       el("div", { class: "legend" }, times.map((m) => el("button", { onclick: this._open(m.key) },
-        el("span", { class: "dot", style: `background:${m.color}` }), `${m.name} ${this._text(m.key)}`))),
+        el("span", { class: "dot", style: `background:${m.color}` }), `${m.name} ${this._duration(m.key)}`))),
     ];
   }
 
