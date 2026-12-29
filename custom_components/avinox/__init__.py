@@ -20,13 +20,14 @@ from homeassistant.helpers import config_validation as cv
 from homeassistant.helpers.typing import ConfigType
 from homeassistant.loader import async_get_integration
 
+from . import history
 from .const import CONF_SOURCES, DOMAIN
 from .coordinator import AvinoxConfigEntry, AvinoxCoordinator, store
 from .model import FormatError
 
 PLATFORMS = [Platform.BINARY_SENSOR, Platform.SENSOR]
 
-MAX_BODY = 64 * 1024
+MAX_BODY = 2 * 1024 * 1024
 
 CONFIG_SCHEMA = cv.config_entry_only_config_schema(DOMAIN)
 
@@ -82,5 +83,6 @@ async def async_unload_entry(hass: HomeAssistant, entry: AvinoxConfigEntry) -> b
 
 
 async def async_remove_entry(hass: HomeAssistant, entry: AvinoxConfigEntry) -> None:
-    """Delete the saved values with the bike."""
+    """Delete the saved values and the statistics with the bike."""
+    history.async_clear(hass, entry.entry_id)
     await store(hass, entry.entry_id).async_remove()

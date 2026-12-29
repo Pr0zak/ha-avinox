@@ -80,6 +80,7 @@ Only `format` is required. `status` and `totals` need `at`, `last_ride` needs
 | `at` | when they were counted |
 | `rides` | number of rides |
 | `distance_km`, `climb_m`, `moving_time_s` | of all rides together |
+| `ride_list` | every ride, for the charts per week: a list of up to 10,000 `{"start", "distance_km", "climb_m", "moving_time_s"}`. Always the whole list: a ride that is no longer in it goes from the charts |
 
 Always send these units. Home Assistant shows them in its own.
 

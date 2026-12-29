@@ -14,6 +14,47 @@ The values come from sources, and several can share one bike:
 Reading the bike directly over Bluetooth is not built. It needs a way to keep a
 new device paired with the bike.
 
+## Install
+
+Needs Home Assistant 2026.10 or newer. Everything is done in Home Assistant's own
+pages with [HACS](https://www.hacs.xyz/docs/use/), the store for community
+integrations.
+
+[![Open this repository in HACS](https://my.home-assistant.io/badges/hacs_repository.svg)](https://my.home-assistant.io/redirect/hacs_repository/?owner=Pr0zak&repository=ha-avinox&category=integration)
+
+1. Use the button above, or add the repository by hand: open **HACS**, choose
+   **⋮ → Custom repositories**, paste `https://github.com/Pr0zak/ha-avinox`,
+   choose the type **Integration** and select **Add**.
+2. Search for **Avinox** in HACS, open it and select **Download**.
+3. Restart Home Assistant: **Settings → System**, the power button at the top
+   right, **Restart Home Assistant**.
+4. Reload the page once, so the browser loads the card and dashboard.
+
+### Add the bike
+
+With ZevoSync (newer than 0.26.0): open **Settings → Integrations → Home
+Assistant** in the app, choose **Connect** and sign in with an administrator
+account. The bike then shows under **Settings → Devices & services → Avinox
+(Unofficial)**. The app sends the values after each sync.
+
+With another app or device: **Settings → Devices & services → Add integration →
+Avinox (Unofficial)**. The form shows the address to send to, see
+[docs/FORMAT.md](docs/FORMAT.md).
+
+### Update and remove
+
+HACS shows new versions under **Settings → Updates**. Restart Home Assistant
+after an update.
+
+To remove it, delete the bike under **Settings → Devices & services → Avinox
+(Unofficial)** first, which also deletes its values and charts. Then remove the
+download in HACS and restart.
+
+### Without HACS
+
+Copy `custom_components/avinox` to the `custom_components` folder of the Home
+Assistant configuration and restart.
+
 ## Card
 
 <img src="docs/card.png" width="426" alt="The card: battery, charging, range in each mode, the last ride and all rides">
@@ -35,15 +76,8 @@ show_totals: true
 
 Settings → Dashboards → Add dashboard → Avinox e-bike. It has the card, more
 values of the last ride, the battery over two weeks, and distance, climb and
-moving time per week, for each bike. The charts start when the bike is added.
-
-After installing or updating the integration, reload the page once to see the
-card and dashboard.
-
-## Install
-
-Copy `custom_components/avinox` to the `custom_components` folder of your Home
-Assistant configuration and restart. Needs Home Assistant 2026.10 or newer.
+moving time per week, for each bike. With ZevoSync the charts per week
+also have the rides from before the bike was added.
 
 ## Development
 

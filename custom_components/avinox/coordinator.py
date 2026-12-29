@@ -13,8 +13,9 @@ from homeassistant.helpers.storage import Store
 from homeassistant.helpers.update_coordinator import DataUpdateCoordinator
 from homeassistant.util import dt as dt_util
 
+from . import history
 from .const import CONF_BIKE_ID, DOMAIN
-from .model import STATUS, Bike, Message, parse, parse_time
+from .model import RIDE_LIST, STATUS, TOTALS, Bike, Message, parse, parse_time
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -42,6 +43,7 @@ class AvinoxCoordinator(DataUpdateCoordinator[Bike]):
         )
         self._store = store(hass, entry.entry_id)
         self.data = Bike()
+        self._history_written = False
 
     async def async_load(self) -> None:
         """Read the values from before the restart."""
@@ -60,13 +62,25 @@ class AvinoxCoordinator(DataUpdateCoordinator[Bike]):
         """Take a message from any source. Raises FormatError."""
         message = parse(data, dt_util.utcnow())
         info = dict(self.data.info)
+        rides = self.data.value(TOTALS, RIDE_LIST) or []
         taken = self.data.update(message)
         if self.data.info != info:
             self._update_device()
             self._claim_serial()
+        self._write_history(rides)
         self._store.async_delay_save(self.data.as_dict, SAVE_DELAY)
         self.async_set_updated_data(self.data)
         return message, taken
+
+    @callback
+    def _write_history(self, before: list[dict[str, Any]]) -> None:
+        """Write the rides as statistics when they changed, and once after each start."""
+        rides = self.data.value(TOTALS, RIDE_LIST)
+        if rides is None or (rides == before and self._history_written):
+            return
+        gone = {ride["start"] for ride in before} - {ride["start"] for ride in rides}
+        history.async_write(self.hass, self.config_entry.entry_id, self.config_entry.title, rides, clear=bool(gone))
+        self._history_written = True
 
     @callback
     def _update_device(self) -> None:

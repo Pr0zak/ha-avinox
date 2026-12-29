@@ -84,6 +84,22 @@ _METERS = _number(0, 10_000_000)
 _SECONDS = _number(0, 1_000_000_000)
 _KMH = _number(0, 200)
 
+RIDE_LIST = "ride_list"
+MAX_RIDES = 10_000
+_RIDE_FIELDS = {"start": _time_text, "distance_km": _KM, "climb_m": _METERS, "moving_time_s": _SECONDS}
+
+
+def _ride_list(value: Any) -> list[dict[str, Any]]:
+    if not isinstance(value, list) or len(value) > MAX_RIDES:
+        raise FormatError(f"is not a list of at most {MAX_RIDES} rides")
+    rides = []
+    for n, ride in enumerate(value):
+        if not isinstance(ride, dict) or "start" not in ride:
+            raise FormatError(f"[{n}] is not a ride with a start")
+        rides.append({k: _checked(f"[{n}].{k}", check, ride[k]) for k, check in _RIDE_FIELDS.items() if ride.get(k) is not None or k == "start"})
+    return sorted(rides, key=lambda ride: ride["start"])
+
+
 FIELDS: dict[str, dict[str, Callable[[Any], Any]]] = {
     STATUS: {
         "battery_pct": _PERCENT,
@@ -118,6 +134,7 @@ FIELDS: dict[str, dict[str, Callable[[Any], Any]]] = {
         "distance_km": _KM,
         "climb_m": _number(0, 1_000_000_000),
         "moving_time_s": _SECONDS,
+        RIDE_LIST: _ride_list,
     },
 }
 

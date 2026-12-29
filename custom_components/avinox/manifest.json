@@ -1,6 +1,7 @@
 {
   "domain": "avinox",
   "name": "Avinox (Unofficial)",
+  "after_dependencies": ["recorder"],
   "codeowners": ["@Pr0zak"],
   "config_flow": true,
   "dependencies": ["frontend", "http", "webhook"],
@@ -9,5 +10,5 @@
   "iot_class": "local_push",
   "issue_tracker": "https://github.com/Pr0zak/ha-avinox/issues",
   "requirements": [],
-  "version": "0.2.1"
+  "version": "0.3.0"
 }

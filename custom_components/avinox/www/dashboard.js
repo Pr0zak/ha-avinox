@@ -14,15 +14,37 @@ function bikes(hass) {
   return found;
 }
 
-function view(name, path, device, ids) {
+/**
+ * What the charts per week show: the statistics the integration makes from the list of
+ * rides, which has the rides from before the bike was added, or else the sensors.
+ */
+async function weekly(hass, device, ids) {
+  const entry = hass.devices[device]?.primary_config_entry?.toLowerCase();
+  const kinds = { distance: "total_distance", climb: "total_climb", moving_time: "total_moving_time" };
+  let known = [];
+  try {
+    known = (await hass.callWS({
+      type: "recorder/get_statistics_metadata",
+      statistic_ids: Object.keys(kinds).map((kind) => `avinox:${entry}_${kind}`),
+    })).map((s) => s.statistic_id);
+  } catch {
+    // Home Assistant without the recorder has no charts anyway.
+  }
+  return Object.fromEntries(Object.entries(kinds).map(([kind, key]) => {
+    const id = `avinox:${entry}_${kind}`;
+    return [kind, known.includes(id) ? id : ids[key]];
+  }));
+}
+
+function view(name, path, device, ids, week) {
   /** Only shown when it has a value: not every ride or bike has all of them. */
   const tile = (key, label) => ids[key] ? [{
     type: "tile", entity: ids[key], name: label,
     visibility: ["unknown", "unavailable"].map((state) => ({ condition: "state", entity: ids[key], state_not: state })),
   }] : [];
-  const bars = (key, title) => ids[key] ? [{
-    type: "statistics-graph", title, entities: [{ entity: ids[key], name: title }], stat_types: ["change"],
-    chart_type: "bar", period: "week", days_to_show: 84, hide_legend: true, ...WIDE,
+  const bars = (kind, title) => week[kind] ? [{
+    type: "statistics-graph", title, entities: [{ entity: week[kind], name: title }], stat_types: ["change"],
+    chart_type: "bar", period: "week", days_to_show: 182, hide_legend: true, ...WIDE,
   }] : [];
   const section = (title, icon, cards) =>
     cards.length ? [{ type: "grid", cards: [{ type: "heading", heading: title, icon }, ...cards] }] : [];
@@ -55,9 +77,9 @@ function view(name, path, device, ids) {
         ...tile("ride_max_pedaling_power", "Top pedal power"),
       ]),
       ...section("Per week", "mdi:chart-bar", [
-        ...bars("total_distance", "Distance"),
-        ...bars("total_climb", "Climb"),
-        ...bars("total_moving_time", "Moving time"),
+        ...bars("distance", "Distance"),
+        ...bars("climb", "Climb"),
+        ...bars("moving_time", "Moving time"),
       ]),
     ],
   };
@@ -67,10 +89,11 @@ class AvinoxDashboardStrategy extends HTMLElement {
   static noEditor = true;
 
   static async generate(_config, hass) {
-    const views = Object.entries(bikes(hass)).map(([id, ids], n) => {
+    const views = await Promise.all(Object.entries(bikes(hass)).map(async ([id, ids], n) => {
       const device = hass.devices[id];
-      return view(device?.name_by_user || device?.name || "Bike", `bike-${n + 1}`, id, ids);
-    });
+      const name = device?.name_by_user || device?.name || "Bike";
+      return view(name, `bike-${n + 1}`, id, ids, await weekly(hass, id, ids));
+    }));
     return { title: NAME, views: views.length ? views : [{ title: NAME, cards: [{ type: "custom:avinox-card" }] }] };
   }
 }

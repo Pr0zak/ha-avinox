@@ -4,14 +4,19 @@ from pathlib import Path
 import re
 
 from freezegun.api import FrozenDateTimeFactory
+from homeassistant.components.recorder import get_instance
+from homeassistant.components.recorder.statistics import list_statistic_ids, statistics_during_period
 from homeassistant.config_entries import SOURCE_USER
 from homeassistant.data_entry_flow import FlowResultType
 from homeassistant.setup import async_setup_component
 from homeassistant.helpers import device_registry as dr
+from homeassistant.util.unit_system import US_CUSTOMARY_SYSTEM
 import pytest
 from pytest_homeassistant_custom_component.common import async_fire_time_changed
+from pytest_homeassistant_custom_component.components.recorder.common import async_wait_recording_done
 
 from custom_components.avinox.sensor import SENSORS
+from custom_components.avinox.history import statistic_id
 from custom_components.avinox.model import Bike, FormatError, parse
 
 NOW = datetime(2026, 5, 2, tzinfo=UTC)
@@ -209,6 +214,69 @@ async def test_range_charging_totals_and_battery_per_distance(hass, client, free
         async_fire_time_changed(hass)
         await hass.async_block_till_done()
         assert (state("charging_power"), state("charging_finishes")) == (power, done)
+
+
+RIDES = [
+    {"start": "2026-03-02T10:10:00Z", "distance_km": 10, "climb_m": 100, "moving_time_s": 3600},
+    {"start": "2026-03-02T10:50:00Z", "distance_km": 5},
+    {"start": "2026-04-01T09:00:00+02:00", "distance_km": 20, "climb_m": 300, "moving_time_s": 7200},
+]
+
+
+async def test_the_ride_list_becomes_statistics(recorder_mock, hass, client):
+    hook, done = await add(hass)
+    entry_id = done["result"].entry_id
+    ids = {statistic_id(entry_id, kind) for kind in ("distance", "climb", "moving_time")}
+
+    async def send(at, rides):
+        totals = {"at": at, "rides": len(rides), "ride_list": rides}
+        answer = await client.post(f"/api/webhook/{hook}", json={"format": 1, "totals": totals})
+        assert (await answer.json())["taken"] == ["totals"]
+        await async_wait_recording_done(hass)
+        return await stats()
+
+    async def stats():
+        return await get_instance(hass).async_add_executor_job(lambda: statistics_during_period(
+            hass, datetime(2026, 1, 1, tzinfo=UTC), None, ids, "hour", None, {"sum", "change"}))
+
+    def rows(found, kind):
+        return [(datetime.fromtimestamp(r["start"], UTC).strftime("%m-%d %H"), round(r["sum"], 3), round(r["change"], 3))
+                for r in found[statistic_id(entry_id, kind)]]
+
+    found = await send("2026-05-01T12:00:00Z", RIDES)
+    assert rows(found, "distance") == [("03-02 10", 15, 15), ("04-01 07", 35, 20)]
+    assert rows(found, "moving_time") == [("03-02 10", 1, 1), ("04-01 07", 3, 2)]
+    # A ride synced late goes to its own time, and the ones after it are counted on.
+    late = {"start": "2026-03-10T10:00:00Z", "distance_km": 1}
+    found = await send("2026-05-01T13:00:00Z", [*RIDES, late])
+    assert rows(found, "distance") == [("03-02 10", 15, 15), ("03-10 10", 16, 1), ("04-01 07", 36, 20)]
+    # A deleted ride goes.
+    found = await send("2026-05-01T14:00:00Z", [RIDES[2]])
+    assert rows(found, "distance") == [("04-01 07", 20, 20)]
+    await hass.config_entries.async_remove(entry_id)
+    await async_wait_recording_done(hass)
+    assert await stats() == {}
+
+
+async def test_the_ride_list_follows_the_unit_system(recorder_mock, hass, client):
+    hass.config.units = US_CUSTOMARY_SYSTEM
+    hook, done = await add(hass)
+    await client.post(f"/api/webhook/{hook}", json={"format": 1, "totals": {"at": "2026-05-01T12:00:00Z", "ride_list": RIDES}})
+    await async_wait_recording_done(hass)
+    listed = await get_instance(hass).async_add_executor_job(list_statistic_ids, hass)
+    units = {s["statistic_id"].split("_", 1)[1]: s["statistics_unit_of_measurement"] for s in listed if s["source"] == "avinox"}
+    assert units == {"distance": "mi", "climb": "ft", "moving_time": "h"}
+
+
+@pytest.mark.parametrize(("rides", "error"), [
+    ({}, "totals.ride_list is not a list"),
+    ([{"distance_km": 1}], r"totals.ride_list \[0\] is not a ride with a start"),
+    ([{"start": None}], r"\[0\].start is not a time"),
+    ([{"start": "2026-03-02T10:10:00Z", "distance_km": -1}], r"\[0\].distance_km is not between"),
+])
+def test_bad_ride_lists_are_refused(rides, error):
+    with pytest.raises(FormatError, match=error):
+        parse({"format": 1, "totals": {"at": "2026-05-01T12:00:00Z", "ride_list": rides}}, NOW)
 
 
 def test_power_and_end_go_when_charging_stops():
