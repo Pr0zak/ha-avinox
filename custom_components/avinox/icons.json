@@ -1,0 +1,17 @@
+{
+  "entity": {
+    "sensor": {
+      "battery_health": {"default": "mdi:battery-heart-variant"},
+      "charge_cycles": {"default": "mdi:battery-sync"},
+      "charge_limit": {"default": "mdi:battery-lock"},
+      "odometer": {"default": "mdi:counter"},
+      "ride_battery_used": {"default": "mdi:battery-minus"},
+      "ride_climb": {"default": "mdi:elevation-rise"},
+      "ride_distance": {"default": "mdi:map-marker-distance"},
+      "ride_heart_rate": {"default": "mdi:heart-pulse"},
+      "ride_motor_power": {"default": "mdi:engine"},
+      "ride_moving_time": {"default": "mdi:timer-outline"},
+      "ride_start": {"default": "mdi:bike"}
+    }
+  }
+}

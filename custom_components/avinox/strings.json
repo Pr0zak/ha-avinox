@@ -1,0 +1,39 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "Add a bike",
+        "description": "ZevoSync adds the bike by itself: connect Home Assistant in its settings. Other apps and devices send the bike's values to this address:\n\n`{webhook_url}`\n\nAnyone with the address can send values.",
+        "data": {
+          "name": "Name of the bike",
+          "source": "Name of what sends the values",
+          "serial": "Serial number"
+        },
+        "data_description": {
+          "serial": "Sources with the same serial number share one bike."
+        }
+      }
+    },
+    "abort": {
+      "source_added": "The source was added to the bike with this serial number."
+    }
+  },
+  "entity": {
+    "sensor": {
+      "battery": {"name": "Battery"},
+      "last_reading": {"name": "Last reading"},
+      "charge_limit": {"name": "Charge limit"},
+      "battery_health": {"name": "Battery health"},
+      "charge_cycles": {"name": "Charge cycles"},
+      "odometer": {"name": "Odometer"},
+      "ride_start": {"name": "Last ride"},
+      "ride_distance": {"name": "Last ride distance"},
+      "ride_moving_time": {"name": "Last ride moving time"},
+      "ride_climb": {"name": "Last ride climb"},
+      "ride_battery_used": {"name": "Last ride battery used"},
+      "ride_heart_rate": {"name": "Last ride heart rate"},
+      "ride_pedaling_power": {"name": "Last ride pedaling power"},
+      "ride_motor_power": {"name": "Last ride motor power"}
+    }
+  }
+}
