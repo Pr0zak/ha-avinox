@@ -1,7 +1,7 @@
-# Avinox for Home Assistant
+# Avinox (Unofficial) for Home Assistant
 
 Shows a DJI Avinox e-bike in Home Assistant: battery, charging, charge limit,
-battery health, odometer and the last ride. Independent, not from DJI.
+battery health, odometer and the last ride. Not made or supported by DJI. Avinox is a trademark of its owner.
 
 The values come from sources, and several can share one bike:
 

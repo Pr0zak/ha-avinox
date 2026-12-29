@@ -1,6 +1,6 @@
 {
   "domain": "avinox",
-  "name": "Avinox",
+  "name": "Avinox (Unofficial)",
   "codeowners": ["@Pr0zak"],
   "config_flow": true,
   "dependencies": ["webhook"],

@@ -5,7 +5,7 @@ script. Several sources can send the same bike.
 
 ## 1. Get an address
 
-In Home Assistant: Settings → Devices & services → Add integration → Avinox.
+In Home Assistant: Settings → Devices & services → Add integration → Avinox (Unofficial).
 The form shows the address (a webhook). Anyone who has it can send values, so
 keep it like a password. It needs no other sign-in.
 
