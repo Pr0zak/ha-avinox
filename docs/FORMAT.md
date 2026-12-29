@@ -80,7 +80,7 @@ Only `format` is required. `status` and `totals` need `at`, `last_ride` needs
 | `at` | when they were counted |
 | `rides` | number of rides |
 | `distance_km`, `climb_m`, `moving_time_s` | of all rides together |
-| `ride_list` | every ride, for the charts per week: a list of up to 10,000 `{"start", "distance_km", "climb_m", "moving_time_s"}`. Always the whole list: a ride that is no longer in it goes from the charts |
+| `ride_list` | every ride, for the charts per week: a list of up to 10,000 `{"start", "distance_km", "climb_m", "moving_time_s"}`. Always the whole list: a ride that is no longer in it is removed from the charts |
 
 Always send these units. Home Assistant shows them in its own.
 
@@ -91,8 +91,8 @@ Always send these units. Home Assistant shows them in its own.
   what you do not know; do not send 0.
 - A new `last_ride` starts empty.
 - `charging` and `charging_power_w` become unknown when the last status is more
-  than an hour old, `charging_done_at` when it has passed. Both of the last two go
-  when `charging` is not true.
+  than an hour old, `charging_done_at` when it has passed. The last two are
+  cleared when `charging` is not true.
 - Send the ranges as `null` when a newer battery level came without them.
 - Only a source that has all rides should send `totals`: the newest are shown.
 
@@ -100,9 +100,11 @@ Always send these units. Home Assistant shows them in its own.
 
 | Answer | Meaning |
 |---|---|
-| 200 `{"ok": true, "taken": ["status"], "unknown": []}` | `taken`: the groups used. `unknown`: fields this version does not know |
+| 200 `{"ok": true, "taken": ["status"], "unknown": []}` | `taken`: the groups used. `unknown`: fields this version does not know, at most 50 |
 | 200, empty | Home Assistant does not know this address (any more) |
 | 400 `{"ok": false, "error": "status.at is missing"}` | nothing was used |
+| 413 | the message is longer than 2 MiB; nothing was used |
+| 503 | the bike is being reloaded; send again |
 
 `{"format": 1}` alone tests the address and changes nothing.
 

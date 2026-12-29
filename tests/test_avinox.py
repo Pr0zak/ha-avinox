@@ -1,3 +1,4 @@
+import asyncio
 from datetime import UTC, datetime, timedelta
 import json
 from pathlib import Path
@@ -6,7 +7,7 @@ import re
 from freezegun.api import FrozenDateTimeFactory
 from homeassistant.components.recorder import get_instance
 from homeassistant.components.recorder.statistics import list_statistic_ids, statistics_during_period
-from homeassistant.config_entries import SOURCE_USER
+from homeassistant.config_entries import SOURCE_USER, ConfigEntryDisabler
 from homeassistant.data_entry_flow import FlowResultType
 from homeassistant.setup import async_setup_component
 from homeassistant.helpers import device_registry as dr
@@ -35,12 +36,15 @@ def msg(at="2026-05-01T12:00:00+00:00", ride=None, **status):
     (msg(at="2026-05-01T12:00:00"), "status.at has no time zone"),
     (msg(at="yesterday"), "status.at is not a time"),
     (msg(at="2027-05-01T12:00:00Z"), "status.at is in the future"),
+    (msg(at="0001-01-01T00:00:00+05:00"), "status.at is not a time"),
+    (msg(at="1980-01-01T00:00:00Z"), "status.at is before 2000"),
+    (msg() | {"format": True}, "format is not 1"),
     (msg(battery_pct=101), "status.battery_pct is not between 0 and 100"),
     (msg(battery_pct=True), "status.battery_pct is not a number"),
     (msg(battery_pct=float("nan")), "status.battery_pct is not between"),
     (msg(charging=1), "status.charging is not true or false"),
     ({"format": 1, "status": 5}, "status is not an object"),
-    ({"format": 1, "bike": {"serial": ""}}, "bike.serial is not a text"),
+    ({"format": 1, "bike": {"serial": ""}}, "bike.serial is not text"),
 ])
 def test_refused(data, error):
     with pytest.raises(FormatError, match=error):
@@ -216,6 +220,51 @@ async def test_range_charging_totals_and_battery_per_distance(hass, client, free
         assert (state("charging_power"), state("charging_finishes")) == (power, done)
 
 
+async def test_a_message_that_comes_in_during_a_reload_is_not_taken(hass, client):
+    hook, done = await add(hass)
+    started, go_on = asyncio.Event(), asyncio.Event()
+
+    async def slow():
+        yield b'{"format": 1, "status": {"at": "2026-05-01T12:00:00Z", '
+        started.set()
+        await go_on.wait()
+        yield b'"battery_pct": 5}}'
+
+    sending = hass.async_create_task(client.post(f"/api/webhook/{hook}", data=slow()))
+    await started.wait()
+    await asyncio.sleep(0.05)
+    assert await hass.config_entries.async_unload(done["result"].entry_id)
+    go_on.set()
+    assert (await sending).status == 503
+
+
+async def test_a_disabled_bike_takes_no_source(hass, client):
+    _, done = await add(hass, serial="ABC123")
+    await hass.config_entries.async_set_disabled_by(done["result"].entry_id, ConfigEntryDisabler.USER)
+    flow = await hass.config_entries.flow.async_init("avinox", context={"source": SOURCE_USER})
+    end = await hass.config_entries.flow.async_configure(flow["flow_id"], {"name": "x", "source": "y", "serial": "ABC123"})
+    assert end["reason"] == "bike_disabled"
+    assert len(done["result"].data["sources"]) == 1
+
+
+async def test_the_webhook_is_not_in_the_registries(hass, client):
+    hook, done = await add(hass)
+    assert not hook.startswith(done["result"].data["bike_id"])
+
+
+async def test_long_and_deep_messages_are_refused(hass, client):
+    hook, _ = await add(hass)
+
+    async def chunks():  # sent without a length
+        for _ in range(40):
+            yield b" " * 64 * 1024
+
+    assert (await client.post(f"/api/webhook/{hook}", data=chunks())).status == 413
+    for body in (b"[" * 200_000, b"\xff\xfe\x00"):
+        answer = await client.post(f"/api/webhook/{hook}", data=body)
+        assert (answer.status, (await answer.json())["ok"]) == (400, False)
+
+
 RIDES = [
     {"start": "2026-03-02T10:10:00Z", "distance_km": 10, "climb_m": 100, "moving_time_s": 3600},
     {"start": "2026-03-02T10:50:00Z", "distance_km": 5},
@@ -229,7 +278,7 @@ async def test_the_ride_list_becomes_statistics(recorder_mock, hass, client):
     ids = {statistic_id(entry_id, kind) for kind in ("distance", "climb", "moving_time")}
 
     async def send(at, rides):
-        totals = {"at": at, "rides": len(rides), "ride_list": rides}
+        totals = {"at": at, "rides": len(rides or []), "ride_list": rides}
         answer = await client.post(f"/api/webhook/{hook}", json={"format": 1, "totals": totals})
         assert (await answer.json())["taken"] == ["totals"]
         await async_wait_recording_done(hass)
@@ -253,6 +302,10 @@ async def test_the_ride_list_becomes_statistics(recorder_mock, hass, client):
     # A deleted ride goes.
     found = await send("2026-05-01T14:00:00Z", [RIDES[2]])
     assert rows(found, "distance") == [("04-01 07", 20, 20)]
+    # Without a list there is nothing to draw, and nothing old stays for the next list.
+    assert await send("2026-05-01T15:00:00Z", None) == {}
+    found = await send("2026-05-01T16:00:00Z", [late])
+    assert rows(found, "distance") == [("03-10 10", 1, 1)]
     await hass.config_entries.async_remove(entry_id)
     await async_wait_recording_done(hass)
     assert await stats() == {}
@@ -271,6 +324,7 @@ async def test_the_ride_list_follows_the_unit_system(recorder_mock, hass, client
 @pytest.mark.parametrize(("rides", "error"), [
     ({}, "totals.ride_list is not a list"),
     ([{"distance_km": 1}], r"totals.ride_list \[0\] is not a ride with a start"),
+    ([{"start": "2099-01-01T00:00:00Z"}], r"\[0\].start is in the future"),
     ([{"start": None}], r"\[0\].start is not a time"),
     ([{"start": "2026-03-02T10:10:00Z", "distance_km": -1}], r"\[0\].distance_km is not between"),
 ])

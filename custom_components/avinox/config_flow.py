@@ -2,14 +2,16 @@
 
 from __future__ import annotations
 
+import secrets
 from typing import Any
 
 import probatio
 
 from homeassistant.components import webhook
-from homeassistant.config_entries import ConfigFlow, ConfigFlowResult
+from homeassistant.config_entries import ConfigEntryState, ConfigFlow, ConfigFlowResult
 from homeassistant.helpers.network import NoURLAvailableError
 
+from . import sources
 from .const import CONF_BIKE_ID, CONF_SOURCES, DOMAIN
 
 CONF_NAME = "name"
@@ -56,15 +58,20 @@ class AvinoxConfigFlow(ConfigFlow, domain=DOMAIN):
         if serial:
             # Another source of a bike that is there: one device, not two.
             if entry := await self.async_set_unique_id(serial):
+                if entry.disabled_by:
+                    return self.async_abort(reason="bike_disabled")
                 # The same source again replaces its old webhook.
-                sources = {k: v for k, v in entry.data[CONF_SOURCES].items() if v != source}
+                others = {k: v for k, v in entry.data[CONF_SOURCES].items() if v != source}
                 self.hass.config_entries.async_update_entry(
-                    entry, data=entry.data | {CONF_SOURCES: sources | {self._webhook_id: source}}
+                    entry, data=entry.data | {CONF_SOURCES: others | {self._webhook_id: source}}
                 )
-                # Wait for it: the source may send as soon as it has the answer.
-                await self.hass.config_entries.async_reload(entry.entry_id)
+                # Before the answer: the source may send as soon as it has it.
+                if entry.state is ConfigEntryState.LOADED:
+                    sources.async_update(self.hass, entry)
+                else:
+                    await self.hass.config_entries.async_reload(entry.entry_id)
                 return self.async_abort(reason="source_added")
         return self.async_create_entry(
             title=user_input[CONF_NAME].strip() or "Bike",
-            data={CONF_BIKE_ID: serial or self._webhook_id[:16], CONF_SOURCES: {self._webhook_id: source}},
+            data={CONF_BIKE_ID: serial or secrets.token_hex(8), CONF_SOURCES: {self._webhook_id: source}},
         )

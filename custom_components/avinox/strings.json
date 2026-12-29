@@ -3,10 +3,10 @@
     "step": {
       "user": {
         "title": "Add a bike",
-        "description": "ZevoSync adds the bike by itself: connect Home Assistant in its settings. Other apps and devices send the bike's values to this address:\n\n`{webhook_url}`\n\nAnyone with the address can send values.",
+        "description": "ZevoSync adds the bike automatically: connect Home Assistant in its settings. Other apps and devices send the bike's values to this address:\n\n`{webhook_url}`\n\nAnyone with the address can send values.",
         "data": {
           "name": "Name of the bike",
-          "source": "Name of what sends the values",
+          "source": "Name of the app or device that sends the values",
           "serial": "Serial number"
         },
         "data_description": {
@@ -15,7 +15,8 @@
       }
     },
     "abort": {
-      "source_added": "The source was added to the bike with this serial number."
+      "source_added": "The source was added to the bike with this serial number.",
+      "bike_disabled": "The bike with this serial number is disabled in Home Assistant."
     }
   },
   "entity": {
@@ -42,10 +43,10 @@
       "charging_done": {"name": "Charging finishes"},
       "ride_avg_speed": {"name": "Last ride average speed"},
       "ride_top_speed": {"name": "Last ride top speed"},
-      "ride_max_heart_rate": {"name": "Last ride highest heart rate"},
+      "ride_max_heart_rate": {"name": "Last ride top heart rate"},
       "ride_cadence": {"name": "Last ride cadence"},
-      "ride_max_pedaling_power": {"name": "Last ride highest pedaling power"},
-      "ride_max_motor_power": {"name": "Last ride highest motor power"},
+      "ride_max_pedaling_power": {"name": "Last ride top pedaling power"},
+      "ride_max_motor_power": {"name": "Last ride top motor power"},
       "ride_pedaling_energy": {"name": "Last ride pedaling energy"},
       "ride_battery_per_distance": {"name": "Last ride battery per distance"},
       "ride_time_off": {"name": "Last ride time in Off"},

@@ -44,6 +44,8 @@ class AvinoxCoordinator(DataUpdateCoordinator[Bike]):
         self._store = store(hass, entry.entry_id)
         self.data = Bike()
         self._history_written = False
+        self.webhooks: set[str] = set()
+        """The webhooks that are listened to; see sources.py."""
 
     async def async_load(self) -> None:
         """Read the values from before the restart."""
@@ -64,6 +66,8 @@ class AvinoxCoordinator(DataUpdateCoordinator[Bike]):
         info = dict(self.data.info)
         rides = self.data.value(TOTALS, RIDE_LIST) or []
         taken = self.data.update(message)
+        if not taken and self.data.info == info:
+            return message, taken
         if self.data.info != info:
             self._update_device()
             self._claim_serial()
@@ -76,7 +80,11 @@ class AvinoxCoordinator(DataUpdateCoordinator[Bike]):
     def _write_history(self, before: list[dict[str, Any]]) -> None:
         """Write the rides as statistics when they changed, and once after each start."""
         rides = self.data.value(TOTALS, RIDE_LIST)
-        if rides is None or (rides == before and self._history_written):
+        if rides is None:
+            if before:
+                history.async_clear(self.hass, self.config_entry.entry_id)
+            return
+        if rides == before and self._history_written:
             return
         gone = {ride["start"] for ride in before} - {ride["start"] for ride in rides}
         history.async_write(self.hass, self.config_entry.entry_id, self.config_entry.title, rides, clear=bool(gone))

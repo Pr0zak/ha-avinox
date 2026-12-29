@@ -3,12 +3,13 @@
 # Avinox (Unofficial) for Home Assistant
 
 Shows a DJI Avinox e-bike in Home Assistant: battery, range, charging, battery
-health, odometer, the last ride and the totals of all rides. Not made or supported by DJI. Avinox is a trademark of its owner.
+health, odometer, the last ride and the totals of all rides. Not made or supported by DJI. Avinox
+is a trademark of its owner.
 
 The values come from sources, and several can share one bike:
 
 - **[ZevoSync](https://github.com/Pr0zak/zevosync)** (Android): connect Home
-  Assistant in its settings. It adds the bike by itself.
+  Assistant in its settings. It adds the bike automatically.
 - **Your own app or device:** see [docs/FORMAT.md](docs/FORMAT.md).
 
 Reading the bike directly over Bluetooth is not built. It needs a way to keep a
@@ -28,11 +29,10 @@ integrations.
 2. Search for **Avinox** in HACS, open it and select **Download**.
 3. Restart Home Assistant: **Settings → System**, the power button at the top
    right, **Restart Home Assistant**.
-4. Reload the page once, so the browser loads the card and dashboard.
 
 ### Add the bike
 
-With ZevoSync (newer than 0.26.0): open **Settings → Integrations → Home
+With ZevoSync (0.27.0 or newer): open **Settings → Integrations → Home
 Assistant** in the app, choose **Connect** and sign in with an administrator
 account. The bike then shows under **Settings → Devices & services → Avinox
 (Unofficial)**. The app sends the values after each sync.
@@ -40,6 +40,9 @@ account. The bike then shows under **Settings → Devices & services → Avinox
 With another app or device: **Settings → Devices & services → Add integration →
 Avinox (Unofficial)**. The form shows the address to send to, see
 [docs/FORMAT.md](docs/FORMAT.md).
+
+After adding the first bike, reload the page once so the browser loads the card and
+dashboard.
 
 ### Update and remove
 
@@ -82,7 +85,7 @@ also have the rides from before the bike was added.
 ## Development
 
 ```
-uv venv --python 3.14 && uv pip install pytest-homeassistant-custom-component
+uv venv --python 3.14 && uv pip install -r requirements-test.txt
 .venv/bin/python -m pytest
 ```
 

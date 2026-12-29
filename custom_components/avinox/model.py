@@ -28,6 +28,7 @@ RANGE_MODES = ("eco", "trail", "turbo", "auto")
 ONLY_WHILE_CHARGING = ("charging_power_w", "charging_done_at")
 
 MAX_TEXT = 100
+EARLIEST = datetime(2000, 1, 1, tzinfo=UTC)
 MAX_AHEAD = timedelta(days=1)
 """A sender's clock may be this far ahead. Later times would block every other source."""
 
@@ -55,7 +56,7 @@ def _flag(value: Any) -> bool:
 
 def _text(value: Any) -> str:
     if not isinstance(value, str) or not value.strip() or len(value) > MAX_TEXT:
-        raise FormatError(f"is not a text of 1 to {MAX_TEXT} characters")
+        raise FormatError(f"is not text of 1 to {MAX_TEXT} characters")
     return value.strip()
 
 
@@ -65,11 +66,16 @@ def parse_time(value: Any) -> datetime:
         raise FormatError("is not a time like 2026-05-01T12:00:00+00:00")
     try:
         time = datetime.fromisoformat(value)
-    except ValueError as err:
+        if time.tzinfo is None:
+            raise FormatError("has no time zone")
+        time = time.astimezone(UTC)
+    except FormatError:
+        raise
+    except (ValueError, OverflowError) as err:
         raise FormatError("is not a time like 2026-05-01T12:00:00+00:00") from err
-    if time.tzinfo is None:
-        raise FormatError("has no time zone")
-    return time.astimezone(UTC)
+    if time < EARLIEST:
+        raise FormatError(f"is before {EARLIEST.year}")
+    return time
 
 
 def _time_text(value: Any) -> str:
@@ -162,7 +168,7 @@ def parse(data: Any, now: datetime) -> Message:
     """Check a message. Fields this version does not know are listed, not refused."""
     if not isinstance(data, dict):
         raise FormatError("The message is not a JSON object")
-    if data.get("format") != FORMAT:
+    if data.get("format") != FORMAT or isinstance(data["format"], bool):
         raise FormatError(f"format is not {FORMAT}")
     unknown = [k for k in data if k not in {"format", "bike", *FIELDS}]
 
@@ -190,6 +196,9 @@ def parse(data: Any, now: datetime) -> Message:
             raise FormatError(f"{name}.{TIME_KEY[name]} is missing")
         if group.time > now + MAX_AHEAD:
             raise FormatError(f"{name}.{TIME_KEY[name]} is in the future")
+        for n, ride in enumerate(group.values.get(RIDE_LIST) or []):
+            if parse_time(ride["start"]) > now + MAX_AHEAD:
+                raise FormatError(f"{name}.{RIDE_LIST} [{n}].start is in the future")
         groups[name] = group
     return Message(groups, bike, unknown)
 

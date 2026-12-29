@@ -36,7 +36,8 @@ async function weekly(hass, device, ids) {
   }));
 }
 
-function view(name, path, device, ids, week) {
+function view(hass, name, path, device, ids, week) {
+  const perMile = hass.states[ids.ride_battery_per_distance]?.attributes.unit_of_measurement === "%/mi";
   /** Only shown when it has a value: not every ride or bike has all of them. */
   const tile = (key, label) => ids[key] ? [{
     type: "tile", entity: ids[key], name: label,
@@ -68,13 +69,13 @@ function view(name, path, device, ids, week) {
         }] : []),
       ]),
       ...section("More about the last ride", "mdi:map-marker-path", [
-        ...tile("ride_battery_per_distance", "Battery use"),
+        ...tile("ride_battery_per_distance", perMile ? "Battery per mile" : "Battery per km"),
         ...tile("ride_cadence", "Cadence"),
         ...tile("ride_max_heart_rate", "Top heart rate"),
         ...tile("ride_pedaling_energy", "Pedaling energy"),
         ...tile("ride_motor_power", "Motor power"),
         ...tile("ride_max_motor_power", "Top motor power"),
-        ...tile("ride_max_pedaling_power", "Top pedal power"),
+        ...tile("ride_max_pedaling_power", "Top pedaling power"),
       ]),
       ...section("Per week", "mdi:chart-bar", [
         ...bars("distance", "Distance"),
@@ -92,7 +93,7 @@ class AvinoxDashboardStrategy extends HTMLElement {
     const views = await Promise.all(Object.entries(bikes(hass)).map(async ([id, ids], n) => {
       const device = hass.devices[id];
       const name = device?.name_by_user || device?.name || "Bike";
-      return view(name, `bike-${n + 1}`, id, ids, await weekly(hass, id, ids));
+      return view(hass, name, `bike-${n + 1}`, id, ids, await weekly(hass, id, ids));
     }));
     return { title: NAME, views: views.length ? views : [{ title: NAME, cards: [{ type: "custom:avinox-card" }] }] };
   }

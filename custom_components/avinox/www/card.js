@@ -134,10 +134,14 @@ class AvinoxCard extends HTMLElement {
     return state ? this._hass.formatEntityState(state) : undefined;
   }
 
+  _seconds(key) {
+    const state = this._state(key);
+    return Number(state?.state) * { s: 1, min: 60, h: 3600, d: 86400 }[state?.attributes.unit_of_measurement];
+  }
+
   /** A duration. Home Assistant rounds it to minutes, so a short one is given in seconds. */
   _duration(key) {
-    const state = this._state(key);
-    const seconds = Number(state?.state) * { s: 1, min: 60, h: 3600, d: 86400 }[state?.attributes.unit_of_measurement];
+    const seconds = this._seconds(key);
     return seconds < 59.5 ? `${Math.round(seconds)}s` : this._text(key);
   }
 
@@ -182,9 +186,10 @@ class AvinoxCard extends HTMLElement {
 
   _modes() {
     const times = MODES.map(([key, name, color]) => ({ key: `ride_time_${key}`, name, color }))
-      .map((m) => ({ ...m, value: this._number(m.key) })).filter((m) => m.value > 0);
+      .map((m) => ({ ...m, value: this._seconds(m.key) })).filter((m) => m.value > 0);
     if (!times.length) return [];
     return [
+      this._shows("show_last_ride") ? null : el("h3", {}, "Time in each mode, last ride"),
       el("div", { class: "modes" }, times.map((m) => el("div", { style: `flex:${m.value};background:${m.color}` }))),
       el("div", { class: "legend" }, times.map((m) => el("button", { onclick: this._open(m.key) },
         el("span", { class: "dot", style: `background:${m.color}` }), `${m.name} ${this._duration(m.key)}`))),
@@ -192,7 +197,11 @@ class AvinoxCard extends HTMLElement {
   }
 
   _render(device) {
-    if (!device) return el("ha-card", {}, el("div", { class: "empty" }, "No bike has been added to the Avinox integration."));
+    if (!device) {
+      return el("ha-card", {}, el("div", { class: "empty" }, this._config.device
+        ? "The bike of this card is no longer in the Avinox integration."
+        : "No bike has been added to the Avinox integration."));
+    }
     const battery = this._number("battery");
     const limit = this._number("charge_limit");
     const day = { month: "short", day: "numeric" };
@@ -210,7 +219,7 @@ class AvinoxCard extends HTMLElement {
         limit === undefined || limit >= 100 ? null
           : el("div", { class: "limit", style: `left:${limit}%`, title: `Charge limit ${this._text("charge_limit")}` })),
       el("div", { class: "status" },
-        el("span", {}, this._charging() ?? ""), el("span", {}, read ? `Read ${read}` : "")),
+        el("span", {}, this._charging() ?? ""), el("span", {}, read ? `Updated ${read}` : "")),
       this._shows("show_range") ? this._section("Range", this._grid(
         MODES.slice(0, 4).map(([key, name]) => [`range_${key}`, name]))) : [],
       this._shows("show_last_ride") ? this._section(`Last ride${start ? `: ${start}` : ""}`, this._grid([

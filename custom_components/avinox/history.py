@@ -34,11 +34,11 @@ def statistic_id(entry_id: str, kind: str) -> str:
     return f"{DOMAIN}:{entry_id.lower()}_{kind}"
 
 
-def sums(rides: list[dict[str, Any]], key: str) -> list[tuple[datetime, float]]:
+def sums(hour_of: list[datetime], rides: list[dict[str, Any]], key: str) -> list[tuple[datetime, float]]:
     """Return the running total of a field, for each hour in which a ride started."""
     hours: defaultdict[datetime, float] = defaultdict(float)
-    for ride in rides:
-        hours[parse_time(ride["start"]).replace(minute=0, second=0, microsecond=0)] += ride.get(key) or 0
+    for hour, ride in zip(hour_of, rides, strict=True):
+        hours[hour] += ride.get(key) or 0
     total = 0.0
     out = []
     for hour in sorted(hours):
@@ -54,6 +54,7 @@ def async_write(hass: HomeAssistant, entry_id: str, title: str, rides: list[dict
         return
     if clear:
         async_clear(hass, entry_id)
+    hour_of = [parse_time(ride["start"]).replace(minute=0, second=0, microsecond=0) for ride in rides]
     miles = hass.config.units.length_unit == UnitOfLength.MILES
     for key, (kind, converter, sent, metric, us) in KINDS.items():
         unit = us if miles else metric
@@ -68,7 +69,7 @@ def async_write(hass: HomeAssistant, entry_id: str, title: str, rides: list[dict
             unit_of_measurement=unit,
         )
         async_add_external_statistics(hass, metadata, [
-            StatisticData(start=hour, state=convert(total), sum=convert(total)) for hour, total in sums(rides, key)
+            StatisticData(start=hour, state=convert(total), sum=convert(total)) for hour, total in sums(hour_of, rides, key)
         ])
 
 
