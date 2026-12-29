@@ -22,7 +22,7 @@ async def async_setup_entry(
     """Add the charging sensor."""
     async_add_entities([AvinoxCharging(
         entry.runtime_data,
-        BinarySensorEntityDescription(key="charging", device_class=BinarySensorDeviceClass.BATTERY_CHARGING),
+        BinarySensorEntityDescription(key="charging", translation_key="charging", device_class=BinarySensorDeviceClass.BATTERY_CHARGING),
     )])
 
 

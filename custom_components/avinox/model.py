@@ -3,8 +3,8 @@
 This module does not use Home Assistant, so a source that reads the bike itself
 can use it the same way as the webhook. The format is in docs/FORMAT.md.
 
-There are two groups of values, each with its own time: the bike's ``status``
-and the ``last_ride``. Several sources can send the same bike, so a group older
+There are three groups of values, each with its own time: the bike's ``status``,
+the ``last_ride`` and the ``totals`` of all rides. Several sources can send the same bike, so a group older
 than the one already held is left out instead of taking values back in time.
 """
 
@@ -20,6 +20,12 @@ FORMAT = 1
 
 STATUS = "status"
 LAST_RIDE = "last_ride"
+TOTALS = "totals"
+
+MODES = ("off", "eco", "trail", "turbo", "auto", "boost")
+RANGE_MODES = ("eco", "trail", "turbo", "auto")
+
+ONLY_WHILE_CHARGING = ("charging_power_w", "charging_done_at")
 
 MAX_TEXT = 100
 MAX_AHEAD = timedelta(days=1)
@@ -66,9 +72,17 @@ def parse_time(value: Any) -> datetime:
     return time.astimezone(UTC)
 
 
+def _time_text(value: Any) -> str:
+    """Values are kept as JSON, so a time stays text."""
+    return parse_time(value).isoformat()
+
+
 _PERCENT = _number(0, 100)
 _KM = _number(0, 1_000_000)
 _WATT = _number(0, 5_000)
+_METERS = _number(0, 10_000_000)
+_SECONDS = _number(0, 1_000_000_000)
+_KMH = _number(0, 200)
 
 FIELDS: dict[str, dict[str, Callable[[Any], Any]]] = {
     STATUS: {
@@ -78,19 +92,36 @@ FIELDS: dict[str, dict[str, Callable[[Any], Any]]] = {
         "battery_health_pct": _PERCENT,
         "charge_cycles": _number(0, 100_000),
         "odometer_km": _KM,
+        "charging_power_w": _WATT,
+        "charging_done_at": _time_text,
+        **{f"range_{mode}_km": _number(0, 1_000) for mode in RANGE_MODES},
     },
     LAST_RIDE: {
         "distance_km": _KM,
-        "moving_time_s": _number(0, 10_000_000),
-        "climb_m": _number(0, 100_000),
+        "moving_time_s": _SECONDS,
+        "climb_m": _METERS,
         "battery_used_pct": _number(0, 1_000),
         "avg_heart_rate": _number(0, 300),
         "avg_pedaling_power_w": _WATT,
         "avg_motor_power_w": _WATT,
+        "avg_speed_kmh": _KMH,
+        "max_speed_kmh": _KMH,
+        "avg_cadence": _number(0, 300),
+        "max_heart_rate": _number(0, 300),
+        "max_pedaling_power_w": _WATT,
+        "max_motor_power_w": _WATT,
+        "pedaling_energy_kj": _number(0, 1_000_000),
+        **{f"time_{mode}_s": _SECONDS for mode in MODES},
+    },
+    TOTALS: {
+        "rides": _number(0, 1_000_000),
+        "distance_km": _KM,
+        "climb_m": _number(0, 1_000_000_000),
+        "moving_time_s": _SECONDS,
     },
 }
 
-TIME_KEY = {STATUS: "at", LAST_RIDE: "start"}
+TIME_KEY = {STATUS: "at", LAST_RIDE: "start", TOTALS: "at"}
 
 
 @dataclass
@@ -187,6 +218,8 @@ class Bike:
                 values = new.values
             else:
                 values = held.values | new.values
+            if name == STATUS and values.get("charging") is not True:
+                values = {k: v for k, v in values.items() if k not in ONLY_WHILE_CHARGING}
             self.groups[name] = Group(new.time, {k: v for k, v in values.items() if v is not None})
             taken.append(name)
         return taken

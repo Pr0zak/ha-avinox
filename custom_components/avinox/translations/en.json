@@ -33,7 +33,34 @@
       "ride_battery_used": {"name": "Last ride battery used"},
       "ride_heart_rate": {"name": "Last ride heart rate"},
       "ride_pedaling_power": {"name": "Last ride pedaling power"},
-      "ride_motor_power": {"name": "Last ride motor power"}
+      "ride_motor_power": {"name": "Last ride motor power"},
+      "range_eco": {"name": "Range in Eco"},
+      "range_trail": {"name": "Range in Trail"},
+      "range_turbo": {"name": "Range in Turbo"},
+      "range_auto": {"name": "Range in Auto"},
+      "charging_power": {"name": "Charging power"},
+      "charging_done": {"name": "Charging finishes"},
+      "ride_avg_speed": {"name": "Last ride average speed"},
+      "ride_top_speed": {"name": "Last ride top speed"},
+      "ride_max_heart_rate": {"name": "Last ride highest heart rate"},
+      "ride_cadence": {"name": "Last ride cadence"},
+      "ride_max_pedaling_power": {"name": "Last ride highest pedaling power"},
+      "ride_max_motor_power": {"name": "Last ride highest motor power"},
+      "ride_pedaling_energy": {"name": "Last ride pedaling energy"},
+      "ride_battery_per_distance": {"name": "Last ride battery per distance"},
+      "ride_time_off": {"name": "Last ride time in Off"},
+      "ride_time_eco": {"name": "Last ride time in Eco"},
+      "ride_time_trail": {"name": "Last ride time in Trail"},
+      "ride_time_turbo": {"name": "Last ride time in Turbo"},
+      "ride_time_auto": {"name": "Last ride time in Auto"},
+      "ride_time_boost": {"name": "Last ride time in Boost"},
+      "total_rides": {"name": "Total rides"},
+      "total_distance": {"name": "Total distance"},
+      "total_climb": {"name": "Total climb"},
+      "total_moving_time": {"name": "Total moving time"}
+    },
+    "binary_sensor": {
+      "charging": {"name": "Charging"}
     }
   }
 }

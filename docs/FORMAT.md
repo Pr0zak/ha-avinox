@@ -39,12 +39,16 @@ An app can fill in the form itself with an administrator's access token:
   "last_ride": {
     "start": "2026-05-01T08:00:00+00:00",
     "distance_km": 21.1
+  },
+  "totals": {
+    "at": "2026-05-01T12:00:00+00:00",
+    "rides": 95
   }
 }
 ```
 
-Only `format` is required. `status` needs `at`, `last_ride` needs `start`; both
-are ISO 8601 times with a time zone.
+Only `format` is required. `status` and `totals` need `at`, `last_ride` needs
+`start`; these are ISO 8601 times with a time zone.
 
 | `status` | |
 |---|---|
@@ -53,6 +57,9 @@ are ISO 8601 times with a time zone.
 | `charging` | `true` or `false` |
 | `charge_cycles` | number |
 | `odometer_km` | km |
+| `charging_power_w` | W, while charging |
+| `charging_done_at` | when charging ends (time), while charging |
+| `range_eco_km`, `range_trail_km`, `range_turbo_km`, `range_auto_km` | range with the charge at `at`, km |
 
 | `last_ride` | |
 |---|---|
@@ -60,17 +67,33 @@ are ISO 8601 times with a time zone.
 | `distance_km`, `climb_m`, `moving_time_s` | km, m, s |
 | `battery_used_pct` | battery used, % |
 | `avg_heart_rate` | beats per minute |
-| `avg_pedaling_power_w`, `avg_motor_power_w` | W |
+| `max_heart_rate` | beats per minute |
+| `avg_speed_kmh`, `max_speed_kmh` | km/h |
+| `avg_cadence` | rpm |
+| `avg_pedaling_power_w`, `max_pedaling_power_w` | W |
+| `avg_motor_power_w`, `max_motor_power_w` | W |
+| `pedaling_energy_kj` | kJ |
+| `time_off_s`, `time_eco_s`, `time_trail_s`, `time_turbo_s`, `time_auto_s`, `time_boost_s` | moving time in each mode, s. 0 when it was not used |
+
+| `totals` | |
+|---|---|
+| `at` | when they were counted |
+| `rides` | number of rides |
+| `distance_km`, `climb_m`, `moving_time_s` | of all rides together |
 
 Always send these units. Home Assistant shows them in its own.
 
 ## 3. How sources are combined
 
-- A `status` or `last_ride` older than the one held is left out.
+- A `status`, `last_ride` or `totals` older than the one held is left out.
 - A field left out of `status` keeps its value. `null` makes it unknown. Leave out
   what you do not know; do not send 0.
 - A new `last_ride` starts empty.
-- `charging` becomes unknown when the last status is more than an hour old.
+- `charging` and `charging_power_w` become unknown when the last status is more
+  than an hour old, `charging_done_at` when it has passed. Both of the last two go
+  when `charging` is not true.
+- Send the ranges as `null` when a newer battery level came without them.
+- Only a source that has all rides should send `totals`: the newest are shown.
 
 ## 4. Answers
 

@@ -1,4 +1,7 @@
 from datetime import UTC, datetime, timedelta
+import json
+from pathlib import Path
+import re
 
 from freezegun.api import FrozenDateTimeFactory
 from homeassistant.config_entries import SOURCE_USER
@@ -8,6 +11,7 @@ from homeassistant.helpers import device_registry as dr
 import pytest
 from pytest_homeassistant_custom_component.common import async_fire_time_changed
 
+from custom_components.avinox.sensor import SENSORS
 from custom_components.avinox.model import Bike, FormatError, parse
 
 NOW = datetime(2026, 5, 2, tzinfo=UTC)
@@ -81,7 +85,7 @@ async def add(hass, **fields):
 @pytest.fixture
 async def client(hass, hass_client_no_auth):
     await hass.config.async_set_time_zone("UTC")
-    assert await async_setup_component(hass, "webhook", {})
+    assert await async_setup_component(hass, "avinox", {})
     return await hass_client_no_auth()
 
 
@@ -169,3 +173,77 @@ async def test_a_deleted_bike_leaves_nothing(hass, client, hass_storage):
     await hass.async_block_till_done()
     assert f"avinox.{entry}" not in hass_storage
     assert await (await client.post(f"/api/webhook/{hook}", json=msg())).text() == ""
+
+
+FULL = {
+    "format": 1, "bike": {"serial": "ABC123"},
+    "status": {"at": "2026-05-01T12:00:00Z", "battery_pct": 60, "charging": True, "charging_power_w": 180,
+               "charging_done_at": "2026-05-01T14:30:00Z", "range_eco_km": 80, "range_trail_km": 50,
+               "range_turbo_km": 30, "range_auto_km": 45},
+    "last_ride": {"start": "2026-05-01T08:00:00Z", "distance_km": 20, "battery_used_pct": 30, "max_speed_kmh": 40,
+                  "time_eco_s": 600, "time_boost_s": 0},
+    "totals": {"at": "2026-05-01T12:00:00Z", "rides": 95, "distance_km": 1500, "climb_m": 30000, "moving_time_s": 7200},
+}
+
+
+async def test_range_charging_totals_and_battery_per_distance(hass, client, freezer: FrozenDateTimeFactory):
+    freezer.move_to("2026-05-01T12:00:00Z")
+    hook, _ = await add(hass)
+    answer = await (await client.post(f"/api/webhook/{hook}", json=FULL)).json()
+    assert answer == {"ok": True, "taken": ["status", "last_ride", "totals"], "unknown": []}
+    await hass.async_block_till_done()
+
+    def state(name):
+        return hass.states.get(f"sensor.trail_bike_{name}").state
+
+    assert float(state("range_in_eco")) == 80
+    assert state("charging_power") == "180"
+    assert state("charging_finishes") == "2026-05-01T14:30:00+00:00"
+    assert (state("total_rides"), float(state("total_moving_time"))) == ("95", 2)
+    assert (state("last_ride_battery_per_distance"), float(state("last_ride_time_in_boost"))) == ("1.5", 0)
+    assert hass.states.get("sensor.trail_bike_total_distance").attributes["state_class"] == "total"
+
+    # The power is only known as long as "charging" is; the end stays until it has passed.
+    for time, power, done in (("13:30", "unknown", "2026-05-01T14:30:00+00:00"), ("14:31", "unknown", "unknown")):
+        freezer.move_to(f"2026-05-01T{time}:00Z")
+        async_fire_time_changed(hass)
+        await hass.async_block_till_done()
+        assert (state("charging_power"), state("charging_finishes")) == (power, done)
+
+
+def test_power_and_end_go_when_charging_stops():
+    bike = Bike()
+    bike.update(parse(FULL, NOW))
+    assert bike.value("status", "charging_done_at") == "2026-05-01T14:30:00+00:00"
+    bike.update(parse(msg(at="2026-05-01T13:00:00Z", charging=False), NOW))
+    assert bike.value("status", "charging_done_at") is None
+    assert bike.value("status", "charging_power_w") is None
+    assert bike.value("status", "range_eco_km") == 80
+
+
+async def test_battery_per_distance_is_unknown_on_a_very_short_ride(hass, client):
+    hook, _ = await add(hass)
+    ride = {"start": "2026-05-01T08:00:00Z", "distance_km": 0.4, "battery_used_pct": 1}
+    await client.post(f"/api/webhook/{hook}", json={"format": 1, "last_ride": ride})
+    await hass.async_block_till_done()
+    assert hass.states.get("sensor.trail_bike_last_ride_battery_per_distance").state == "unknown"
+
+
+async def test_the_card_and_dashboard_are_served(hass, client):
+    for name, tag in (("card.js", "avinox-card"), ("dashboard.js", "ll-strategy-dashboard-avinox")):
+        answer = await client.get(f"/avinox/{name}")
+        assert answer.status == 200
+        assert tag in await answer.text()
+
+
+def test_every_sensor_has_a_name_and_the_card_and_dashboard_know_their_keys():
+    folder = Path(__file__).parent.parent / "custom_components/avinox"
+    strings = json.loads((folder / "strings.json").read_text())
+    assert strings == json.loads((folder / "translations/en.json").read_text())
+    keys = {d.key for d in SENSORS} | {"ride_battery_per_distance"}
+    assert set(strings["entity"]["sensor"]) == keys
+    for name in ("card.js", "dashboard.js"):
+        text = (folder / "www" / name).read_text()
+        used = set(re.findall(r'"((?:ride|total|charging|charge|last|battery)_\w+)"', text))
+        assert len(used) > 9
+        assert used <= keys

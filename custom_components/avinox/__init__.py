@@ -8,12 +8,17 @@ from __future__ import annotations
 
 from http import HTTPStatus
 import json
+from pathlib import Path
 
 from aiohttp import web
 
-from homeassistant.components import webhook
+from homeassistant.components import frontend, webhook
+from homeassistant.components.http import StaticPathConfig
 from homeassistant.const import Platform
 from homeassistant.core import HomeAssistant
+from homeassistant.helpers import config_validation as cv
+from homeassistant.helpers.typing import ConfigType
+from homeassistant.loader import async_get_integration
 
 from .const import CONF_SOURCES, DOMAIN
 from .coordinator import AvinoxConfigEntry, AvinoxCoordinator, store
@@ -22,6 +27,23 @@ from .model import FormatError
 PLATFORMS = [Platform.BINARY_SENSOR, Platform.SENSOR]
 
 MAX_BODY = 64 * 1024
+
+CONFIG_SCHEMA = cv.config_entry_only_config_schema(DOMAIN)
+
+WWW = Path(__file__).parent / "www"
+SCRIPTS = ("card.js", "dashboard.js")
+
+
+async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
+    """Offer the bike card and the bike dashboard in Home Assistant's own "Add" dialogs."""
+    await hass.http.async_register_static_paths(
+        [StaticPathConfig(f"/{DOMAIN}/{name}", str(WWW / name), True) for name in SCRIPTS]
+    )
+    # The version lets browsers fetch the files again after an update.
+    version = (await async_get_integration(hass, DOMAIN)).version
+    for name in SCRIPTS:
+        frontend.add_extra_js_url(hass, f"/{DOMAIN}/{name}?v={version}")
+    return True
 
 
 async def async_setup_entry(hass: HomeAssistant, entry: AvinoxConfigEntry) -> bool:

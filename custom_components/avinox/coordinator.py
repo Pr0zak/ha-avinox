@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from datetime import timedelta
+from datetime import datetime, timedelta
 import logging
 from typing import Any
 
@@ -14,7 +14,7 @@ from homeassistant.helpers.update_coordinator import DataUpdateCoordinator
 from homeassistant.util import dt as dt_util
 
 from .const import CONF_BIKE_ID, DOMAIN
-from .model import STATUS, Bike, Message, parse
+from .model import STATUS, Bike, Message, parse, parse_time
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -94,3 +94,15 @@ class AvinoxCoordinator(DataUpdateCoordinator[Bike]):
         if time is None or dt_util.utcnow() - time > CHARGING_MAX_AGE:
             return None
         return self.data.value(STATUS, "charging")
+
+    @property
+    def charging_power(self) -> float | int | None:
+        """The charging power, as long as the bike is known to charge."""
+        return self.data.value(STATUS, "charging_power_w") if self.charging else None
+
+    @property
+    def charging_done_at(self) -> datetime | None:
+        """When charging ends. It stays true without new readings, until it has passed."""
+        text = self.data.value(STATUS, "charging_done_at")
+        time = parse_time(text) if text else None
+        return time if time and time > dt_util.utcnow() else None

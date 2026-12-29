@@ -11,7 +11,32 @@
       "ride_heart_rate": {"default": "mdi:heart-pulse"},
       "ride_motor_power": {"default": "mdi:engine"},
       "ride_moving_time": {"default": "mdi:timer-outline"},
-      "ride_start": {"default": "mdi:bike"}
+      "ride_start": {"default": "mdi:bike"},
+      "range_eco": {"default": "mdi:map-marker-distance"},
+      "range_trail": {"default": "mdi:map-marker-distance"},
+      "range_turbo": {"default": "mdi:map-marker-distance"},
+      "range_auto": {"default": "mdi:map-marker-distance"},
+      "charging_power": {"default": "mdi:flash"},
+      "charging_done": {"default": "mdi:battery-clock"},
+      "ride_avg_speed": {"default": "mdi:speedometer"},
+      "ride_top_speed": {"default": "mdi:speedometer"},
+      "ride_max_heart_rate": {"default": "mdi:heart-pulse"},
+      "ride_cadence": {"default": "mdi:rotate-right"},
+      "ride_pedaling_power": {"default": "mdi:arm-flex"},
+      "ride_max_pedaling_power": {"default": "mdi:arm-flex"},
+      "ride_max_motor_power": {"default": "mdi:engine"},
+      "ride_pedaling_energy": {"default": "mdi:fire"},
+      "ride_battery_per_distance": {"default": "mdi:battery-clock-outline"},
+      "ride_time_off": {"default": "mdi:timer-outline"},
+      "ride_time_eco": {"default": "mdi:timer-outline"},
+      "ride_time_trail": {"default": "mdi:timer-outline"},
+      "ride_time_turbo": {"default": "mdi:timer-outline"},
+      "ride_time_auto": {"default": "mdi:timer-outline"},
+      "ride_time_boost": {"default": "mdi:timer-outline"},
+      "total_rides": {"default": "mdi:bike"},
+      "total_distance": {"default": "mdi:map-marker-distance"},
+      "total_climb": {"default": "mdi:elevation-rise"},
+      "total_moving_time": {"default": "mdi:timer-outline"}
     }
   }
 }

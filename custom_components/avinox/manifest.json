@@ -3,11 +3,11 @@
   "name": "Avinox (Unofficial)",
   "codeowners": ["@Pr0zak"],
   "config_flow": true,
-  "dependencies": ["webhook"],
+  "dependencies": ["frontend", "http", "webhook"],
   "documentation": "https://github.com/Pr0zak/ha-avinox",
   "integration_type": "device",
   "iot_class": "local_push",
   "issue_tracker": "https://github.com/Pr0zak/ha-avinox/issues",
   "requirements": [],
-  "version": "0.1.0"
+  "version": "0.2.0"
 }

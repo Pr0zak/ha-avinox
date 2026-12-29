@@ -2,8 +2,8 @@
 
 # Avinox (Unofficial) for Home Assistant
 
-Shows a DJI Avinox e-bike in Home Assistant: battery, charging, charge limit,
-battery health, odometer and the last ride. Not made or supported by DJI. Avinox is a trademark of its owner.
+Shows a DJI Avinox e-bike in Home Assistant: battery, range, charging, battery
+health, odometer, the last ride and the totals of all rides. Not made or supported by DJI. Avinox is a trademark of its owner.
 
 The values come from sources, and several can share one bike:
 
@@ -13,6 +13,32 @@ The values come from sources, and several can share one bike:
 
 Reading the bike directly over Bluetooth is not built. It needs a way to keep a
 new device paired with the bike.
+
+## Card
+
+<img src="docs/card.png" width="426" alt="The card: battery, charging, range in each mode, the last ride and all rides">
+
+Edit a dashboard, choose Add card → By card and search for "Avinox". The card's
+settings choose the bike and which parts it shows. A tap on a value opens its
+history. In YAML:
+
+```yaml
+type: custom:avinox-card
+name: Trail bike        # optional
+show_range: true        # each part is shown unless it is false
+show_last_ride: true
+show_modes: true
+show_totals: true
+```
+
+## Dashboard
+
+Settings → Dashboards → Add dashboard → Avinox e-bike. It has the card, more
+values of the last ride, the battery over two weeks, and distance, climb and
+moving time per week, for each bike. The charts start when the bike is added.
+
+After installing or updating the integration, reload the page once to see the
+card and dashboard.
 
 ## Install
 
