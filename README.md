@@ -1,3 +1,5 @@
+<p align="center"><img src="docs/icon.svg" width="128" alt="Avinox (Unofficial) icon"></p>
+
 # Avinox (Unofficial) for Home Assistant
 
 Shows a DJI Avinox e-bike in Home Assistant: battery, charging, charge limit,
