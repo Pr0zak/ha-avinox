@@ -3,8 +3,8 @@
 # Avinox (Unofficial) for Home Assistant
 
 Shows a DJI Avinox e-bike in Home Assistant: battery, range, charging, battery
-health, odometer, the last ride and the totals of all rides. Not made or supported by DJI. Avinox
-is a trademark of its owner.
+health, odometer, the last ride and the totals of all rides. Not made or
+supported by DJI. Avinox is a trademark of its owner.
 
 The values come from sources, and several can share one bike:
 
@@ -81,6 +81,15 @@ Settings → Dashboards → Add dashboard → Avinox e-bike. It has the card, mo
 values of the last ride, the battery over two weeks, and distance, climb and
 moving time per week, for each bike. With ZevoSync the charts per week
 also have the rides from before the bike was added.
+
+## Related projects
+
+- **[ZevoSync](https://github.com/Pr0zak/zevosync):** Android app that downloads
+  the rides from the bike over Bluetooth, shows them on the phone, and sends the
+  values to this integration.
+- **[Avinox Ride Explorer](https://avinox-beta.avinoxride.workers.dev/):**
+  an independent website that shows Avinox ride files in the browser. It does not
+  send anything to Home Assistant; ZevoSync can import its zip.
 
 ## Development
 
